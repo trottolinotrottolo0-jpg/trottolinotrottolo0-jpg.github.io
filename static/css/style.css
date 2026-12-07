@@ -708,31 +708,53 @@ a.social__item:hover { border-color: var(--red); }
 /* ---------- copertina home in movimento ---------- */
 .billboard__vid { animation: none !important; background: #000; }
 
-/* ---------- mini player (ultimo video) ---------- */
+/* ---------- mini player (ultimo video) in basso a destra, stile YouTube ---------- */
 .minip {
-  position: fixed; right: 16px; bottom: 16px; z-index: 60; width: min(380px, calc(100% - 32px));
-  background: #181818; border: 1px solid rgba(255,255,255,.08); border-radius: 12px; overflow: hidden;
-  box-shadow: 0 12px 40px rgba(0,0,0,.6);
-  transform: translateY(calc(100% + 32px)); opacity: 0; visibility: hidden;
-  transition: transform .45s cubic-bezier(.2,.7,.2,1), opacity .3s, visibility 0s .45s;
+  position: fixed; right: 16px; bottom: 16px; z-index: 80; width: 360px; max-width: calc(100vw - 32px);
+  background: #141414; border-radius: 12px; overflow: hidden; box-shadow: 0 18px 50px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.08);
+  transform: translateY(24px) scale(.96); opacity: 0; visibility: hidden; transition: transform .3s, opacity .3s, visibility 0s .3s;
 }
 .minip.is-on { transform: none; opacity: 1; visibility: visible; transition: transform .45s cubic-bezier(.2,.7,.2,1), opacity .3s; }
-.minip__screen { display: none; aspect-ratio: 16 / 9; background: #000; }
-.minip.is-playing .minip__screen { display: block; }
-.minip__screen iframe { width: 100%; height: 100%; border: 0; display: block; }
-.minip__bar { display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 8px; }
-.minip__play { position: relative; flex: none; width: 96px; aspect-ratio: 16 / 9; border: 0; padding: 0; border-radius: 6px; overflow: hidden; background: #000; cursor: pointer; }
-.minip__play img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.minip__icon { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-size: 18px; background: rgba(0,0,0,.35); transition: background .2s; }
-.minip__play:hover .minip__icon, .minip__play:focus-visible .minip__icon { background: rgba(229,9,20,.75); }
-.minip.is-playing .minip__play { display: none; }
+body.ytf-on .minip { opacity: 0; visibility: hidden; pointer-events: none; }
+.minip__screen { position: relative; aspect-ratio: 16 / 9; background: #000; }
+.minip__vid, .minip__screen iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; object-fit: cover; }
+.minip__play { position: absolute; inset: 0; border: 0; padding: 0; background: transparent; cursor: pointer; display: grid; place-items: center; }
+.minip__icon { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; padding-left: 4px; color: #fff; font-size: 22px;
+  background: rgba(229,9,20,.9); box-shadow: 0 6px 20px rgba(0,0,0,.5); transition: transform .2s; }
+.minip__play:hover .minip__icon, .minip__play:focus-visible .minip__icon { transform: scale(1.1); }
+.minip__bar { display: flex; align-items: center; gap: 10px; padding: 8px 6px 8px 12px; }
 .minip__txt { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
 .minip__kick { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #e50914; font-weight: 700; }
-.minip__title { font-size: 14px; line-height: 1.25; color: #fff; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.minip__x { flex: none; width: 36px; height: 36px; border: 0; border-radius: 50%; background: transparent; color: #bbb; font-size: 22px; line-height: 1; cursor: pointer; }
+.minip__title { font-size: 13px; line-height: 1.25; color: #fff; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.minip__x { flex: none; width: 34px; height: 34px; border: 0; border-radius: 50%; background: transparent; color: #bbb; font-size: 22px; line-height: 1; cursor: pointer; }
 .minip__x:hover, .minip__x:focus-visible { background: rgba(255,255,255,.1); color: #fff; }
-@media (max-width: 600px) { .minip { right: 8px; left: 8px; bottom: 8px; width: auto; } }
+@media (max-width: 600px) { .minip { right: 8px; bottom: 8px; width: 62vw; max-width: 300px; } .minip__icon { width: 44px; height: 44px; font-size: 18px; } }
 @media (prefers-reduced-motion: reduce) { .minip, .minip.is-on { transition: none; } }
+
+/* ---------- player che ti segue: il video che sta suonando scende in basso a destra quando scorri ---------- */
+.ytf__in { position: relative; }
+.ytf__in iframe { width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: var(--radius); display: block; }
+.ytf__bar { display: none; }
+.ytf__in.is-mini {
+  position: fixed; right: 16px; bottom: 16px; z-index: 95; width: 400px; max-width: calc(100vw - 32px); background: #000;
+  border-radius: 12px; overflow: visible; box-shadow: 0 18px 50px rgba(0,0,0,.65), 0 0 0 1px rgba(255,255,255,.1); animation: ytfIn .35s cubic-bezier(.2,.7,.2,1);
+}
+.ytf__in.is-mini iframe { position: static; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 12px; }
+.ytf__in.is-mini .ytf__bar { display: flex; gap: 6px; position: absolute; top: -40px; right: 0; }
+.ytf__bar button { width: 34px; height: 34px; border: 0; border-radius: 50%; background: rgba(20,20,20,.92); color: #fff; font-size: 18px; line-height: 1; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.5); }
+.ytf__bar button:hover, .ytf__bar button:focus-visible { background: #e50914; }
+@keyframes ytfIn { from { transform: translateY(20px) scale(.92); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (max-width: 600px) { .ytf__in.is-mini { right: 8px; bottom: 8px; width: 66vw; } }
+@media (prefers-reduced-motion: reduce) { .ytf__in.is-mini { animation: none; } }
+
+/* copertina della home: il video parte li', grande */
+.billboard__player { position: absolute; inset: 64px 0 0; z-index: 3; background: #000; display: flex; align-items: center; }
+.billboard__player > .ytf__in:not(.is-mini) { width: 100%; height: 100%; }
+.billboard__player > .ytf__in:not(.is-mini) iframe { width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; }
+.billboard.is-playing .billboard__content, .billboard.is-playing .billboard__shade { visibility: hidden; }
+.billboard__stop { position: absolute; z-index: 4; top: 76px; right: var(--gutter); width: 40px; height: 40px; border: 0; border-radius: 50%;
+  background: rgba(20,20,20,.85); color: #fff; font-size: 22px; line-height: 1; cursor: pointer; }
+.billboard__stop:hover, .billboard__stop:focus-visible { background: #e50914; }
 
 /* ---------- riquadri rubriche e wrestler con foto ---------- */
 .rtile--foto a { justify-content: flex-end; min-height: 220px; background: #0e0e0e; }

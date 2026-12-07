@@ -74,17 +74,6 @@
     });
   });
 
-  // Video YouTube: si carica solo al click (youtube-nocookie)
-  Array.prototype.forEach.call(document.querySelectorAll("[data-yt]"), function (b) {
-    b.addEventListener("click", function () {
-      var f = document.createElement("iframe");
-      f.src = "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(b.getAttribute("data-yt")) + "?autoplay=1&rel=0";
-      f.title = b.getAttribute("aria-label") || "Video YouTube";
-      f.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture";
-      f.allowFullscreen = true;
-      b.parentNode.replaceChild(f, b);
-    });
-  });
   // Video in sovrimpressione: il player youtube-nocookie si carica solo al clic
   var lastFocus = null;
   function closeVideo() {
@@ -96,6 +85,7 @@
   }
   Array.prototype.forEach.call(document.querySelectorAll("[data-ytmodal]"), function (b) {
     b.addEventListener("click", function () {
+      if (b.closest(".billboard") && "IntersectionObserver" in window) return;  // in copertina parte li' (player che ti segue)
       lastFocus = b;
       var vert = b.hasAttribute("data-vertical");
       var id = encodeURIComponent(b.getAttribute("data-ytmodal"));
@@ -118,33 +108,121 @@
   });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeVideo(); });
 
-  // Copertina della home in movimento: si ferma se l'utente preferisce meno animazioni o risparmia dati
-  Array.prototype.forEach.call(document.querySelectorAll(".billboard__vid"), function (v) {
-    var save = navigator.connection && navigator.connection.saveData;
-    if (reduce || save) { v.removeAttribute("autoplay"); v.pause(); v.style.display = "none"; return; }
-    var p = v.play && v.play();
-    if (p && p.catch) p.catch(function () {});  // autoplay bloccato: resta la copertina (poster)
+  // ---------- Player che ti segue (stile YouTube) ----------
+  // Un video che sta suonando, quando esce dallo schermo scorrendo, si rimpicciolisce in basso a destra e continua.
+  var YT_ALLOW = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture";
+  function ytFrame(id, title) {
+    var f = document.createElement("iframe");
+    f.src = "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(id) + "?autoplay=1&rel=0&playsinline=1";
+    f.title = title || "Video YouTube"; f.allow = YT_ALLOW; f.allowFullscreen = true;
+    return f;
+  }
+  var mini = null;  // il player rimpicciolito in questo momento
+  function follow(outer, inner, onClose) {
+    var bar = document.createElement("div");
+    bar.className = "ytf__bar";
+    bar.innerHTML = '<button class="ytf__up" type="button" aria-label="Torna al video">⤢</button>' +
+      '<button class="ytf__x" type="button" aria-label="Chiudi il video">×</button>';
+    inner.appendChild(bar);
+    var docked = false, closed = false;
+    function dock(on) {
+      if (on === docked || closed) return;
+      docked = on;
+      if (on) {
+        if (mini && mini !== api) mini.close();
+        outer.style.height = outer.offsetHeight + "px";
+        inner.classList.add("is-mini"); mini = api; document.body.classList.add("ytf-on");
+      } else {
+        inner.classList.remove("is-mini"); outer.style.height = "";
+        if (mini === api) { mini = null; document.body.classList.remove("ytf-on"); }
+      }
+    }
+    var api = {
+      close: function () {
+        if (closed) return;
+        dock(false); closed = true; io.disconnect();
+        if (bar.parentNode) bar.parentNode.removeChild(bar);
+        onClose();
+      }
+    };
+    var io = new IntersectionObserver(function (en) {
+      dock(!en[0].isIntersecting || en[0].intersectionRatio < 0.35);
+    }, { threshold: [0, 0.35, 1] });
+    io.observe(outer);
+    bar.querySelector(".ytf__x").addEventListener("click", api.close);
+    bar.querySelector(".ytf__up").addEventListener("click", function () {
+      outer.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
+    });
+    return api;
+  }
+
+  // Video negli articoli: si carica solo al clic (youtube-nocookie) e poi ti segue
+  Array.prototype.forEach.call(document.querySelectorAll("[data-yt]"), function (b) {
+    b.addEventListener("click", function () {
+      var outer = b.parentNode, inner = document.createElement("div");
+      inner.className = "ytf__in";
+      inner.appendChild(ytFrame(b.getAttribute("data-yt"), b.getAttribute("aria-label")));
+      outer.replaceChild(inner, b);
+      if ("IntersectionObserver" in window) follow(outer, inner, function () { outer.replaceChild(b, inner); });
+    });
   });
 
-  // Mini player in basso: l'ultimo video di Tony. Appare dopo un po' di scorrimento, YouTube si carica solo al play
+  // Copertina della home: anteprima muta in movimento; "Guarda il video" lo fa partire li', grande, e poi ti segue
+  Array.prototype.forEach.call(document.querySelectorAll(".billboard__vid"), function (v) {
+    var save = navigator.connection && navigator.connection.saveData;
+    var ferma = function () { v.removeAttribute("autoplay"); v.pause(); v.style.display = "none"; };  // resta la foto (con zoom lento)
+    if (save) return ferma();
+    v.muted = true;
+    var p = v.play && v.play();
+    if (p && p.catch) p.catch(ferma);
+  });
+  Array.prototype.forEach.call(document.querySelectorAll(".billboard [data-ytmodal]"), function (b) {
+    b.addEventListener("click", function (e) {
+      if (!("IntersectionObserver" in window)) return;  // browser vecchi: resta la finestra in sovrimpressione
+      var bb = b.closest(".billboard");
+      if (bb.classList.contains("is-playing")) return;
+      var outer = document.createElement("div"), inner = document.createElement("div");
+      outer.className = "billboard__player"; inner.className = "ytf__in";
+      inner.appendChild(ytFrame(b.getAttribute("data-ytmodal"), b.getAttribute("aria-label")));
+      outer.appendChild(inner); bb.appendChild(outer);
+      bb.classList.add("is-playing");
+      var vid = bb.querySelector(".billboard__vid"); if (vid) vid.pause();
+      var stop = document.createElement("button");
+      stop.className = "billboard__stop"; stop.type = "button"; stop.setAttribute("aria-label", "Chiudi il video"); stop.textContent = "×";
+      bb.appendChild(stop);
+      var ctl = follow(outer, inner, function () {
+        bb.removeChild(outer); bb.removeChild(stop); bb.classList.remove("is-playing");
+        if (vid && vid.style.display !== "none") { var q = vid.play(); if (q && q.catch) q.catch(function () {}); }
+        b.focus();
+      });
+      stop.addEventListener("click", ctl.close);
+    });
+  });
+
+  // Mini player in basso a destra (tutte le pagine): l'ultimo video di Tony in movimento, si mette in play li'
   var mp = document.querySelector(".minip");
   if (mp) {
     var mid = mp.getAttribute("data-minip"), key = "minip-chiuso";
     var chiuso = false;
     try { chiuso = sessionStorage.getItem(key) === mid; } catch (e) {}
-    if (!chiuso) {
-      var mostra = function () {
-        if (window.scrollY > window.innerHeight * 0.6) { mp.classList.add("is-on"); window.removeEventListener("scroll", mostra); }
-      };
-      window.addEventListener("scroll", mostra, { passive: true });
-      mostra();
-    }
+    var mv = mp.querySelector(".minip__vid");
+    var mostra = function () {
+      if (window.scrollY > window.innerHeight * 0.6) {
+        window.removeEventListener("scroll", mostra);
+        mp.classList.add("is-on");
+        var save = navigator.connection && navigator.connection.saveData;
+        if (mv && !save && mv.getAttribute("data-src")) {
+          mv.src = mv.getAttribute("data-src"); mv.muted = true;
+          var q = mv.play(); if (q && q.catch) q.catch(function () {});
+        }
+      }
+    };
+    if (!chiuso) { window.addEventListener("scroll", mostra, { passive: true }); mostra(); }
     mp.querySelector(".minip__play").addEventListener("click", function () {
       var scr = mp.querySelector(".minip__screen");
-      if (!scr.firstChild) {
-        scr.innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/' + encodeURIComponent(mid) +
-          '?autoplay=1&rel=0" title="Ultimo video di Tony Wrestling" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>';
-      }
+      if (mv) { mv.pause(); mv.removeAttribute("src"); }
+      scr.innerHTML = "";
+      scr.appendChild(ytFrame(mid, "Ultimo video di Tony Wrestling"));
       mp.classList.add("is-on", "is-playing");
     });
     mp.querySelector(".minip__x").addEventListener("click", function () {
