@@ -118,6 +118,42 @@
   });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeVideo(); });
 
+  // Copertina della home in movimento: si ferma se l'utente preferisce meno animazioni o risparmia dati
+  Array.prototype.forEach.call(document.querySelectorAll(".billboard__vid"), function (v) {
+    var save = navigator.connection && navigator.connection.saveData;
+    if (reduce || save) { v.removeAttribute("autoplay"); v.pause(); v.style.display = "none"; return; }
+    var p = v.play && v.play();
+    if (p && p.catch) p.catch(function () {});  // autoplay bloccato: resta la copertina (poster)
+  });
+
+  // Mini player in basso: l'ultimo video di Tony. Appare dopo un po' di scorrimento, YouTube si carica solo al play
+  var mp = document.querySelector(".minip");
+  if (mp) {
+    var mid = mp.getAttribute("data-minip"), key = "minip-chiuso";
+    var chiuso = false;
+    try { chiuso = sessionStorage.getItem(key) === mid; } catch (e) {}
+    if (!chiuso) {
+      var mostra = function () {
+        if (window.scrollY > window.innerHeight * 0.6) { mp.classList.add("is-on"); window.removeEventListener("scroll", mostra); }
+      };
+      window.addEventListener("scroll", mostra, { passive: true });
+      mostra();
+    }
+    mp.querySelector(".minip__play").addEventListener("click", function () {
+      var scr = mp.querySelector(".minip__screen");
+      if (!scr.firstChild) {
+        scr.innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/' + encodeURIComponent(mid) +
+          '?autoplay=1&rel=0" title="Ultimo video di Tony Wrestling" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>';
+      }
+      mp.classList.add("is-on", "is-playing");
+    });
+    mp.querySelector(".minip__x").addEventListener("click", function () {
+      mp.classList.remove("is-on", "is-playing");
+      mp.querySelector(".minip__screen").innerHTML = "";
+      try { sessionStorage.setItem(key, mid); } catch (e) {}
+    });
+  }
+
   // Animazioni allo scorrimento
   if ("IntersectionObserver" in window && !reduce) {
     var targets = document.querySelectorAll(".rows > .row, .rubsec, .vsec, .shop-sec, .about__sec, .faq, .related, .parere, .prose > h2, .prose > .table-wrap, .prose > figure, .doclist, .rgrid, .grid, .pgrid");
